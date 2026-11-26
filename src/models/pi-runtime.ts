@@ -1,7 +1,7 @@
 import { lstat, mkdir, realpath } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, isAbsolute, resolve } from "node:path";
-import { ModelRuntime } from "@earendil-works/pi-coding-agent";
+import { ModelRuntime, readStoredCredential } from "@earendil-works/pi-coding-agent";
 
 export const CODEX_PROVIDER = "openai-codex";
 export const CODEX_MODEL = "gpt-6-luna";
@@ -43,6 +43,31 @@ export async function openPiRuntime(authPath: string): Promise<PiRuntime> {
     // Library errors can contain provider payloads. Never forward those to the UI.
     throw new Error("Could not initialize application Pi authentication");
   }
+}
+
+/** Expiry of the stored OAuth token, read without refreshing or exposing it. */
+export function storedOAuthExpiry(runtime: PiRuntime, provider: string): number | undefined {
+  try {
+    const credential = readStoredCredential(provider, runtime.authPath);
+    return credential?.type === "oauth" ? credential.expires : undefined;
+  } catch { return undefined; }
+}
+
+/**
+ * Providers can revoke a token before its stated expiry, for example after a
+ * subscription change. Pi refreshes under a lock only when the stored token
+ * expires within the requested window, so requiring slightly more validity than
+ * the rejected token had refreshes it once; parallel rejections then see the new
+ * token and skip the refresh. Returns whether a different token is now stored.
+ */
+export async function refreshRejectedOAuth(runtime: PiRuntime, provider: string, rejectedExpiry: number,
+  signal?: AbortSignal): Promise<boolean> {
+  try {
+    await runtime.modelRuntime.getAuth(provider, {
+      minOAuthValidityMs: Math.max(0, rejectedExpiry - Date.now()) + 1, ...(signal ? { signal } : {}) });
+  } catch { return false; }
+  const current = storedOAuthExpiry(runtime, provider);
+  return current !== undefined && current !== rejectedExpiry;
 }
 
 async function requirePrivate(path: string, directory: boolean): Promise<void> {
