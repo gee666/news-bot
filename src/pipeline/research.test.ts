@@ -132,6 +132,12 @@ describe('bounded evidence research', () => {
       published_at: null, updated_at: null, fetched_at: null });
   });
 
+  it('keeps internal read assessments out of writer material', () => {
+    const document = { ...evidenceDocument(), role: 'supporting' as const, relevance: 'relevant' as const,
+      assessment: 'Не является независимой проверкой.' };
+    expect(researchDocuments([document])[0]).not.toHaveProperty('assessment');
+  });
+
   it('persists fetched evidence before assessment and stores story-specific primary status', async () => {
     const input = storyInput(8);
     const result = await researchEvidence(input, defaultSettings, { generate });

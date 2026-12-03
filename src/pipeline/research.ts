@@ -53,7 +53,8 @@ export function researchDocuments(documents: Evidence[]) {
     return { evidence_id: document.id, url: document.canonical_url ?? document.url,
       title: document.title,
       role: legacyTelegramPrimary(document) ? 'supporting' as const : document.role,
-      relevance: document.relevance, assessment: document.assessment, content,
+      // Internal read assessments stay out of the writer's material; they invite verification commentary.
+      relevance: document.relevance, content,
       access: document.access, metadata: document.metadata,
       method: document.metadata?.method ?? null, contentFormat: document.metadata?.contentFormat ?? null,
       published_at: document.published_at ?? document.metadata?.publishedAt ?? null,

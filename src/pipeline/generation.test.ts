@@ -75,6 +75,27 @@ it('writes and reviews once, keeping all source material and links', async () =>
   })], defaultSettings);
 });
 
+it('asks for a plain summary without the writer\'s own judgement', async () => {
+  mocks.generate.mockResolvedValueOnce(modelResult(draft)).mockResolvedValueOnce(modelResult(passed));
+  await researchStory(storyId, defaultSettings);
+  const [write, review] = mocks.generate.mock.calls.map(call => call[0].systemPrompt as string);
+  expect(write).toContain('Не добавляй собственных оценок, выводов и предостережений');
+  expect(write).not.toContain('значение для читателя');
+  expect(review).toContain('Считай ошибкой собственные оценки');
+  expect(review).not.toContain('сохранение неопределённости');
+});
+
+it('lists relevant post links that research could not read', async () => {
+  const input = storyInput();
+  input.links = [{ url: 'https://news.example/unread', classification: 'relevant' },
+    { url: 'https://news.example/maybe', classification: 'uncertain' }];
+  mocks.input.mockResolvedValue(input);
+  mocks.generate.mockResolvedValueOnce(modelResult(draft)).mockResolvedValueOnce(modelResult(passed));
+  await researchStory(storyId, defaultSettings);
+  expect(saveGenerations).toHaveBeenCalledWith(expect.anything(), [expect.objectContaining({
+    secondarySourceUrls: ['https://news.example/unread'] })], defaultSettings);
+});
+
 it('requests only actual remarks and saves an empty reason when there are none', async () => {
   mocks.generate.mockResolvedValueOnce(modelResult(draft)).mockResolvedValueOnce(modelResult(passed));
   await researchStory(storyId,defaultSettings);
